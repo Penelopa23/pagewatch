@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout – Pagewatch</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-96.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="logo" href="./">Pagewatch</a>
+  <nav><a href="./">Product</a><a href="pricing.html">Pricing</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="refunds.html">Refunds</a></nav>
+</header>
+<main>
+  <h1 id="h">Pagewatch checkout</h1>
+  <p class="muted" id="m">Opening checkout…</p>
+</main>
+<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
+<script>
+// Pagewatch checkout. The extension opens this page with a signed link (?s=…); Paddle's own links bring ?_ptxn=… .
+const API = 'https://api.pagewatch.penelopa.app';
+const q = new URLSearchParams(location.search);
+const ru = (q.get('l') || navigator.language || '').toLowerCase().startsWith('ru');
+const T = ru
+  ? { h: 'Оплата Pagewatch', open: 'Открываем форму оплаты…', expired: 'Ссылка устарела. Откройте тарифы в Pagewatch и нажмите «Перейти» ещё раз.', off: 'Оплата сейчас недоступна. Попробуйте позже.', doneH: 'Оплата прошла', done: 'Тариф обновится в течение минуты. Эту вкладку можно закрыть.', nothing: 'Откройте тарифы в расширении Pagewatch и выберите тариф.' }
+  : { h: 'Pagewatch checkout', open: 'Opening checkout…', expired: 'This link has expired. Open plans in Pagewatch and press Upgrade again.', off: 'Checkout is not available right now. Please try again later.', doneH: 'Payment received', done: 'Your plan will update within a minute. You can close this tab.', nothing: 'Open plans in the Pagewatch extension and choose a plan.' };
+const say = (h, m) => { document.getElementById('h').textContent = h; document.getElementById('m').textContent = m; };
+if (ru) document.documentElement.lang = 'ru';
+say(T.h, T.open);
+const init = (cfg) => { if (cfg.env !== 'production') Paddle.Environment.set('sandbox'); Paddle.Initialize({ token: cfg.token }); };
+(async () => {
+  try {
+    if (q.get('done')) return say(T.doneH, T.done);
+    if (q.get('s')) {
+      const r = await fetch(`${API}/v1/billing/pay-config?s=${encodeURIComponent(q.get('s'))}`);
+      if (!r.ok) return say(T.h, r.status === 400 ? T.expired : T.off);
+      const cfg = await r.json(); init(cfg); Paddle.Checkout.open(cfg.checkout); return;
+    }
+    if (q.get('_ptxn')) {   // Paddle opens its checkout for this transaction by itself once initialized
+      const r = await fetch(`${API}/v1/billing/client`);
+      if (!r.ok) return say(T.h, T.off);
+      init(await r.json()); return;
+    }
+    say(T.h, T.nothing);
+  } catch (e) { say(T.h, T.off); }
+})();
+</script>
+</body>
+</html>
