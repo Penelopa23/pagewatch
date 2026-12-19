@@ -16,16 +16,18 @@
 <main>
   <h1 id="h">Pagewatch checkout</h1>
   <p class="muted" id="m">Opening checkout…</p>
+  <p class="muted">Questions about payment: <a href="mailto:support@penelopa.app">support@penelopa.app</a></p>
 </main>
 <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
 <script>
 // Pagewatch checkout. The extension opens this page with a signed link (?s=…); Paddle's own links bring ?_ptxn=… .
 const API = 'https://api.pagewatch.penelopa.app';
 const q = new URLSearchParams(location.search);
-const ru = (q.get('l') || navigator.language || '').toLowerCase().startsWith('ru');
-const T = ru
+let ru = (q.get('l') || navigator.language || '').toLowerCase().startsWith('ru');
+const texts = (ru) => ru
   ? { h: 'Оплата Pagewatch', open: 'Открываем форму оплаты…', expired: 'Ссылка устарела. Откройте тарифы в Pagewatch и нажмите «Перейти» ещё раз.', off: 'Оплата сейчас недоступна. Попробуйте позже.', doneH: 'Оплата прошла', done: 'Тариф обновится в течение минуты. Эту вкладку можно закрыть.', nothing: 'Откройте тарифы в расширении Pagewatch и выберите тариф.' }
   : { h: 'Pagewatch checkout', open: 'Opening checkout…', expired: 'This link has expired. Open plans in Pagewatch and press Upgrade again.', off: 'Checkout is not available right now. Please try again later.', doneH: 'Payment received', done: 'Your plan will update within a minute. You can close this tab.', nothing: 'Open plans in the Pagewatch extension and choose a plan.' };
+let T = texts(ru);
 const say = (h, m) => { document.getElementById('h').textContent = h; document.getElementById('m').textContent = m; };
 if (ru) document.documentElement.lang = 'ru';
 say(T.h, T.open);
@@ -36,7 +38,7 @@ const init = (cfg) => { if (cfg.env !== 'production') Paddle.Environment.set('sa
     if (q.get('s')) {
       const r = await fetch(`${API}/v1/billing/pay-config?s=${encodeURIComponent(q.get('s'))}`);
       if (!r.ok) return say(T.h, r.status === 400 ? T.expired : T.off);
-      const cfg = await r.json(); init(cfg); Paddle.Checkout.open(cfg.checkout); return;
+      const cfg = await r.json(); ru = cfg.lang === 'ru'; T = texts(ru); document.documentElement.lang = cfg.lang; say(T.h, T.open); init(cfg); Paddle.Checkout.open(cfg.checkout); return;
     }
     if (q.get('_ptxn')) {   // Paddle opens its checkout for this transaction by itself once initialized
       const r = await fetch(`${API}/v1/billing/client`);
